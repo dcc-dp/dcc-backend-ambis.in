@@ -79,21 +79,26 @@ class VisualAskResult:
 
 
 def _sources_from(chunks) -> list[dict]:
-    """Book citations (section + printed page) for chunks that carry them; drafts have none."""
-    out: list[dict] = []
-    seen: set[tuple] = set()
+    """Book citations (section + printed page range) for chunks that carry them; drafts have none.
+
+    Neighbouring chunks of one section overlap (pages 81, 82 and 81-82), so ranges of the same
+    section that overlap or touch are merged into one citation.
+    """
+    merged: list[dict] = []
     for chunk in chunks:
         meta = chunk.metadata or {}
         pages, bagian = meta.get("halaman_cetak"), meta.get("bagian")
         label = _SOURCE_LABELS.get(meta.get("source"))
         if not (label and bagian and isinstance(pages, list) and len(pages) == 2):
             continue
-        key = (bagian, pages[0], pages[1])
-        if key in seen:
-            continue
-        seen.add(key)
-        out.append({"label": label, "bagian": str(bagian), "halaman": [int(pages[0]), int(pages[1])]})
-    return out[:_MAX_SOURCES]
+        first, last = int(pages[0]), int(pages[1])
+        for item in merged:
+            if item["label"] == label and item["bagian"] == str(bagian) and first <= item["halaman"][1] + 1 and last >= item["halaman"][0] - 1:
+                item["halaman"] = [min(first, item["halaman"][0]), max(last, item["halaman"][1])]
+                break
+        else:
+            merged.append({"label": label, "bagian": str(bagian), "halaman": [first, last]})
+    return merged[:_MAX_SOURCES]
 
 
 def _log_ask(*, cache_hit: bool, refs: int, top1: float | None, attempts: int, ms: int, usage: dict | None) -> None:
