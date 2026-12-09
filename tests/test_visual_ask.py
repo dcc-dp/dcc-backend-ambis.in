@@ -289,3 +289,32 @@ async def test_chunks_with_malformed_page_metadata_are_ignored():
     result = await service.process("metadata rusak")
 
     assert result.sources == []
+
+
+def test_app_loggers_emit_info_after_the_app_is_created():
+    import logging
+
+    from app.main import create_app
+
+    create_app()
+    create_app()  # idempotent: no second handler
+    app_logger = logging.getLogger("app")
+
+    assert app_logger.isEnabledFor(logging.INFO)
+    assert sum(1 for h in app_logger.handlers if getattr(h, "_ambis", False)) == 1
+
+
+@pytest.mark.asyncio
+async def test_each_ask_logs_one_metrics_line(caplog):
+    import logging
+
+    caplog.set_level(logging.INFO, logger="app.api.v1.services.visual_ask")
+    service = VisualAskService(db=None, llm_client=FakeLLMClient(_valid_response()), retriever=FakeRetriever())
+
+    await service.process("log satu")
+    await service.process("log satu")
+
+    lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("ask_visual")]
+    assert len(lines) == 2
+    assert "cache_hit=False" in lines[0] and "attempts=1" in lines[0]
+    assert "cache_hit=True" in lines[1] and "attempts=0" in lines[1]

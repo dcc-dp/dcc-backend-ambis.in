@@ -4,6 +4,8 @@
 class Settings(BaseSettings):
     app_name: str = "ambis.in API"
     debug: bool = True
+    # Level for the `app.*` loggers (the ask_visual metrics line is INFO).
+    log_level: str = "INFO"
     api_v1_prefix: str = "/api/v1"
 
     database_url: str = "postgresql+asyncpg://postgres:root@127.0.0.1:5432/ambisin_db"

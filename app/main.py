@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
@@ -10,7 +12,21 @@ from app.api.v1.routes.chat import router as chat_router
 from app.api.v1.routes.hermes import router as hermes_router
 
 
+def configure_logging() -> None:
+    """Give the `app.*` loggers a handler: uvicorn only configures its own loggers, so without
+    this every INFO line of ours (such as the per-Ask metrics) is silently dropped."""
+    app_logger = logging.getLogger("app")
+    if not any(getattr(h, "_ambis", False) for h in app_logger.handlers):
+        handler = logging.StreamHandler()
+        handler._ambis = True  # type: ignore[attr-defined]
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+        app_logger.addHandler(handler)
+    level = logging.getLevelName(settings.log_level.upper())
+    app_logger.setLevel(level if isinstance(level, int) else logging.INFO)
+
+
 def create_app() -> FastAPI:
+    configure_logging()
     app = FastAPI(
         title=settings.app_name,
         description="Ambis.in Backend API - Learning Path & Ask Mode with Multi-AI",
