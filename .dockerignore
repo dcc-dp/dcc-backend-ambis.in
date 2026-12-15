@@ -9,3 +9,7 @@ venv/
 .env
 .git
 .gitignore
+.env.*
+!.env.example
+deploy/
+.venv
