@@ -255,7 +255,14 @@ def _check_kind_layout(spec: VisualSpec) -> None:
             raise VisualSpecError("worked_example needs a step_flow whose last step is locked")
 
 
-_EXPR_TOKEN_RE = re.compile(r"\s*(\d+/\d+|\d+(?:\.\d+)?|[+\-x×*÷])")
+_THOUSANDS = r"[1-9]\d{0,2}(?:\.\d{3})+(?!\d)"
+_THOUSANDS_RE = re.compile(rf"^{_THOUSANDS}$")
+_EXPR_TOKEN_RE = re.compile(rf"\s*(\d+/\d+|{_THOUSANDS}|\d+(?:\.\d+)?|[+\-x×*÷])")
+
+
+def _normalize_thousands(token: str) -> str:
+    """Indonesian writes one million as 1.000.000: dots in groups of exactly three digits are separators."""
+    return token.replace(".", "") if _THOUSANDS_RE.match(token) else token
 
 
 def _eval_expression(expr: str) -> Fraction | None:
@@ -274,6 +281,7 @@ def _eval_expression(expr: str) -> Fraction | None:
     def number(token: str) -> Fraction | None:
         if token in "+-x×*÷":
             return None
+        token = _normalize_thousands(token)
         return to_fraction(token) if "/" in token or token.isdigit() else Fraction(token)
 
     values: list[Fraction] = []
@@ -326,11 +334,11 @@ def _check_math_consistency(spec: VisualSpec) -> None:
                     )
 
 
-_NUMBER_TOKEN_RE = re.compile(r"\d+\s*/\s*\d+|\d+[.,]\d+|\d+")
+_NUMBER_TOKEN_RE = re.compile(rf"\d+\s*/\s*\d+|{_THOUSANDS}|\d+[.,]\d+|\d+")
 
 
 def _parse_number(token: str) -> Fraction | None:
-    cleaned = token.replace(",", ".").replace(" ", "")
+    cleaned = _normalize_thousands(token.replace(" ", "")).replace(",", ".")
     try:
         if "/" in cleaned:
             numerator, denominator = cleaned.split("/")

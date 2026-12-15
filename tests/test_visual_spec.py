@@ -244,3 +244,28 @@ def test_fallback_note_spec_is_valid_for_every_kind():
         spec = fallback_note_spec(kind, "Perhatikan penyebutnya ya.")
         assert spec.blocks[0].type == "note"
         assert spec.intervention_kind == kind
+
+
+@pytest.mark.parametrize(
+    "math",
+    ["100 x 10 = 1.000", "10 x 10 x 10 x 10 x 10 x 10 = 1.000.000", "1.000 ÷ 10 = 100", "2,5 x 2 = 5 ; 0.5 x 4 = 2"],
+)
+def test_math_accepts_indonesian_thousands_separators(math):
+    raw = _worked_example()
+    raw["blocks"][1]["steps"][1]["math"] = math
+    parse_visual_spec(raw)
+
+
+@pytest.mark.parametrize("math", ["100 x 10 = 1.100", "1.000.000 = 100.000", "0.125 x 8 = 2"])
+def test_math_still_rejects_wrong_values_with_thousands_separators(math):
+    raw = _worked_example()
+    raw["blocks"][1]["steps"][1]["math"] = math
+    with pytest.raises(VisualSpecError, match="not numerically consistent"):
+        parse_visual_spec(raw)
+
+
+def test_leak_check_reads_a_thousands_separator_as_thousands():
+    raw = _worked_example()
+    raw["blocks"][0]["story"] = "Jadi hasilnya 1.000"
+    with pytest.raises(VisualSpecError, match="final answer"):
+        parse_visual_spec(raw, correct_answer="1000")
